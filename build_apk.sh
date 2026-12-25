@@ -2,8 +2,9 @@
 set -euo pipefail
 
 PROJ="$(cd "$(dirname "$0")" && pwd)"
-SDK="/opt/android-sdk"
-BT="$SDK/build-tools/34.0.0"
+SDK="${ANDROID_HOME:-/opt/android-sdk}"
+[ -d "$SDK" ] || SDK="$HOME/Library/Android/sdk"
+BT="$(ls -d "$SDK"/build-tools/* | sort -V | tail -1)"
 PLATFORM="$SDK/platforms/android-34/android.jar"
 
 cd "$PROJ"

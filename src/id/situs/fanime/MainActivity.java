@@ -52,7 +52,7 @@ public class MainActivity extends Activity {
     private PullToRefreshLayout prMy, prToday, prWeek;
     private SwipePager pager;
     private TextView tabMy, tabToday, tabWeek, diskBadge, statusText;
-    private ImageView loaderView;
+    private ImageView loaderView, castBtn;
     private ObjectAnimator loaderAnim;
     private String diskTooltip = "";
 
@@ -99,6 +99,12 @@ public class MainActivity extends Activity {
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         dLp.setMargins(0, 0, dp(6), 0);
         topBar.addView(diskBadge, dLp);
+
+        castBtn = makeIconBtn(R.drawable.ic_cast);
+        castBtn.setContentDescription("Remote control");
+        castBtn.setOnClickListener(v -> startActivity(new Intent(this,
+                Remote.code(this) != null ? RemoteActivity.class : ScanActivity.class)));
+        topBar.addView(castBtn);
 
         ImageView gearBtn = makeIconBtn(R.drawable.ic_settings);
         gearBtn.setOnClickListener(v -> showSettingsDialog());
@@ -177,6 +183,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        castBtn.setColorFilter(Color.parseColor(Remote.code(this) != null ? "#0AA86D" : "#F3F2F7"));
         loadAll();
     }
 

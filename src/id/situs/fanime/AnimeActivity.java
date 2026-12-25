@@ -176,7 +176,8 @@ public class AnimeActivity extends Activity {
         listView.setOnItemClickListener((p, v, pos, id) -> {
             EpItem ep = episodes.get(pos);
             if (ep.downloaded) {
-                openPlayer(ep.number);
+                if (Remote.code(this) != null) playOnWebPage(ep.number);
+                else openPlayer(ep.number);
             } else if (!"downloading".equals(ep.state) && !"fetching".equals(ep.state) && !"queued".equals(ep.state)) {
                 List<Integer> one = new ArrayList<>();
                 one.add(ep.number);
@@ -334,6 +335,22 @@ public class AnimeActivity extends Activity {
                 ApiClient.MAIN.post(() -> Toast.makeText(this, "Error: " + e.getMessage(), Toast.LENGTH_SHORT).show());
             }
         });
+    }
+
+    /** Connected as a remote: the episode plays there. If the page is gone, it plays here. */
+    private void playOnWebPage(int epNum) {
+        try {
+            JSONObject command = new JSONObject().put("do", "open").put("id", mediaId).put("ep", epNum);
+            Remote.send(this, command, error -> {
+                if (!polling) return; // another screen is open by now
+                if (error == null) {
+                    startActivity(new Intent(this, RemoteActivity.class));
+                    return;
+                }
+                Toast.makeText(this, error, Toast.LENGTH_SHORT).show();
+                if (Remote.code(this) == null) openPlayer(epNum);
+            });
+        } catch (org.json.JSONException ignored) {}
     }
 
     private void openPlayer(int epNum) {
