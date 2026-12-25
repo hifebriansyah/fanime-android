@@ -4,7 +4,7 @@ This is the Android app of fanime. **It also has a website and an iOS version. W
 
 | Folder | What it is | Repo |
 |---|---|---|
-| `../fanime` | website (the fanime web page and server) | https://github.com/hifebriansyah/fanime-web |
+| `../fanime-web` | website (the fanime web page and server) | https://github.com/hifebriansyah/fanime-web |
 | `../fanime-ios` | iOS app (Swift, SwiftUI) | https://github.com/hifebriansyah/fanime-ios |
 
 - Nothing is shared by code: each project has its own copy, so every change has to be made by hand in each one.
