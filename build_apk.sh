@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-PROJ="/var/www/f-anime-native"
+PROJ="$(cd "$(dirname "$0")" && pwd)"
 SDK="/opt/android-sdk"
 BT="$SDK/build-tools/34.0.0"
 PLATFORM="$SDK/platforms/android-34/android.jar"
