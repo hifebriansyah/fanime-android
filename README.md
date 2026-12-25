@@ -16,7 +16,7 @@ the connection is plain HTTP.
 
 ## Files
 
-All code is in `src/id/febri/fanime/`.
+All code is in `src/id/situs/fanime/`.
 
 | File | What it is |
 |---|---|

@@ -14,8 +14,8 @@ mkdir -p build/gen build/classes build/dex
 "$BT/aapt2" link -o build/unsigned.apk -I "$PLATFORM" --manifest AndroidManifest.xml build/res.zip --java build/gen
 
 javac --release 8 -classpath "$PLATFORM" -d build/classes \
-  build/gen/id/febri/fanime/R.java \
-  src/id/febri/fanime/*.java
+  build/gen/id/situs/fanime/R.java \
+  src/id/situs/fanime/*.java
 
 "$BT/d8" --lib "$PLATFORM" --output build/dex $(find build/classes -name '*.class')
 

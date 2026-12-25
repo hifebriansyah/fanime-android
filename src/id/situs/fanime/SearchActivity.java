@@ -1,4 +1,4 @@
-package id.febri.fanime;
+package id.situs.fanime;
 
 import android.animation.ObjectAnimator;
 import android.animation.ValueAnimator;

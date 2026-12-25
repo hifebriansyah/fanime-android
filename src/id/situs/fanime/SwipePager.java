@@ -1,4 +1,4 @@
-package id.febri.fanime;
+package id.situs.fanime;
 
 import android.content.Context;
 import android.view.MotionEvent;
