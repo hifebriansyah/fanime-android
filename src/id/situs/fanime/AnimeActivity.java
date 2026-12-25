@@ -38,6 +38,9 @@ public class AnimeActivity extends Activity {
         long totalBytes;
         double speedBps;
         String error = "";
+        boolean early; // still being downloaded, but it can be played
+
+        boolean playable() { return downloaded || early; }
     }
 
     private int mediaId;
@@ -175,7 +178,7 @@ public class AnimeActivity extends Activity {
         listView.setAdapter(adapter);
         listView.setOnItemClickListener((p, v, pos, id) -> {
             EpItem ep = episodes.get(pos);
-            if (ep.downloaded) {
+            if (ep.playable()) {
                 if (Remote.code(this) != null) playOnWebPage(ep.number);
                 else openPlayer(ep.number);
             } else if (!"downloading".equals(ep.state) && !"fetching".equals(ep.state) && !"queued".equals(ep.state)) {
@@ -235,6 +238,7 @@ public class AnimeActivity extends Activity {
                             it.totalBytes = j.optLong("totalBytes", 0);
                             it.speedBps = j.optDouble("speedBps", 0);
                             it.error = j.optString("error", "");
+                            it.early = !it.downloaded && "downloading".equals(it.state) && j.optBoolean("playable");
                         }
                         parsed.add(it);
                     }
@@ -355,7 +359,11 @@ public class AnimeActivity extends Activity {
 
     private void openPlayer(int epNum) {
         ArrayList<Integer> dlEps = new ArrayList<>();
-        for (EpItem e : episodes) if (e.downloaded) dlEps.add(e.number);
+        int early = 0;
+        for (EpItem e : episodes) {
+            if (e.playable()) dlEps.add(e.number);
+            if (e.early) early = e.number;
+        }
         Collections.sort(dlEps);
         Intent intent = new Intent(this, PlayerActivity.class);
         intent.putExtra("id", mediaId);
@@ -363,6 +371,7 @@ public class AnimeActivity extends Activity {
         intent.putExtra("title", animeTitle);
         intent.putExtra("ep", epNum);
         intent.putIntegerArrayListExtra("downloadedEps", dlEps);
+        intent.putExtra("early", early);
         startActivity(intent);
     }
 
@@ -416,7 +425,7 @@ public class AnimeActivity extends Activity {
 
             EpItem ep = episodes.get(pos);
             t1.setText("Episode " + ep.number);
-            t1.setTextColor(Color.parseColor(ep.downloaded ? "#F3F2F7" : "#9893A5"));
+            t1.setTextColor(Color.parseColor(ep.playable() ? "#F3F2F7" : "#9893A5"));
 
             pb.setVisibility(View.GONE);
             if (ep.downloaded) {
@@ -425,7 +434,8 @@ public class AnimeActivity extends Activity {
             } else if ("downloading".equals(ep.state) || "fetching".equals(ep.state)) {
                 t2.setText("fetching".equals(ep.state)
                         ? "Fetching URL..."
-                        : ep.percent + "% • " + fmtMB(ep.downloadedBytes) + " • " + fmtSpeed(ep.speedBps));
+                        : ep.percent + "% • " + fmtMB(ep.downloadedBytes) + " • " + fmtSpeed(ep.speedBps)
+                        + (ep.playable() ? " • Tap to play" : ""));
                 t2.setTextColor(Color.parseColor("#93C5FD"));
                 if ("downloading".equals(ep.state)) {
                     pb.setVisibility(View.VISIBLE);

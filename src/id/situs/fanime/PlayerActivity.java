@@ -2,6 +2,7 @@ package id.situs.fanime;
 
 import android.app.Activity;
 import android.content.pm.ActivityInfo;
+import android.content.res.ColorStateList;
 import android.graphics.Color;
 import android.graphics.PorterDuff;
 import android.graphics.Typeface;
@@ -41,6 +42,7 @@ public class PlayerActivity extends Activity {
     }
 
     private int mediaId, idMal, currentEp;
+    private int early; // the episode that is still being downloaded, or 0
     private String animeTitle;
     private ArrayList<Integer> downloadedEps;
     private VideoView videoView;
@@ -60,6 +62,7 @@ public class PlayerActivity extends Activity {
     private int countdownSec = 0;
     private boolean isDestroyed = false;
     private boolean seeking = false;
+    private double partHere = 1; // of the playing episode, less than 1 while it is still being downloaded
 
     private final Runnable hideControlsTask = () -> {
         if (!isDestroyed && videoView.isPlaying() && controlsOverlay != null) {
@@ -74,6 +77,25 @@ public class PlayerActivity extends Activity {
             updateProgressUI();
             updateSkipButtons();
             ApiClient.MAIN.postDelayed(this, 500);
+        }
+    };
+
+    /** How much of an unfinished episode is on the server. Stops when the download is over. */
+    private final Runnable partTask = new Runnable() {
+        @Override
+        public void run() {
+            if (isDestroyed || partHere >= 1) return;
+            int ep = currentEp;
+            ApiClient.EXEC.execute(() -> {
+                try {
+                    JSONObject answer = ApiClient.getJson(PlayerActivity.this, "/api/downloads");
+                    JSONObject j = answer.optJSONObject("active");
+                    boolean ours = j != null && j.optInt("mediaId") == mediaId && j.optInt("episode") == ep && j.optLong("totalBytes") > 0;
+                    final double now = ours ? Math.min(0.999, j.optDouble("downloadedBytes") / j.optLong("totalBytes")) : 1;
+                    ApiClient.MAIN.post(() -> { if (currentEp == ep) partHere = now; });
+                } catch (Exception ignored) {} // the next round asks again
+            });
+            ApiClient.MAIN.postDelayed(this, 2000);
         }
     };
 
@@ -102,6 +124,7 @@ public class PlayerActivity extends Activity {
         animeTitle = getIntent().getStringExtra("title");
         currentEp = getIntent().getIntExtra("ep", 1);
         downloadedEps = getIntent().getIntegerArrayListExtra("downloadedEps");
+        early = getIntent().getIntExtra("early", 0);
         if (downloadedEps == null) downloadedEps = new ArrayList<>();
 
         root = new FrameLayout(this);
@@ -210,7 +233,9 @@ public class PlayerActivity extends Activity {
         bottomBar.addView(timeTv);
 
         seekBar = new SeekBar(this);
-        seekBar.getProgressDrawable().setColorFilter(Color.parseColor("#0AA86D"), PorterDuff.Mode.SRC_IN);
+        seekBar.setProgressTintList(ColorStateList.valueOf(Color.parseColor("#0AA86D")));
+        seekBar.setSecondaryProgressTintList(ColorStateList.valueOf(Color.WHITE)); // what is on the server
+        seekBar.setProgressBackgroundTintList(ColorStateList.valueOf(Color.WHITE));
         seekBar.getThumb().setColorFilter(Color.parseColor("#0AA86D"), PorterDuff.Mode.SRC_IN);
         seekBar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
             @Override public void onProgressChanged(SeekBar sb, int progress, boolean fromUser) {
@@ -222,7 +247,7 @@ public class PlayerActivity extends Activity {
             }
             @Override public void onStopTrackingTouch(SeekBar sb) {
                 seeking = false;
-                videoView.seekTo(sb.getProgress());
+                seekTo(sb.getProgress());
                 scheduleAutoHide();
             }
         });
@@ -288,12 +313,10 @@ public class PlayerActivity extends Activity {
                 int pos = videoView.getCurrentPosition();
                 if (dur <= 0) return true;
                 if (e.getX() < root.getWidth() / 2f) {
-                    int target = Math.max(0, pos - 5000);
-                    videoView.seekTo(target);
+                    seekTo(pos - 5000);
                     flashJump(jumpLeftTv);
                 } else {
-                    int target = Math.min(dur, pos + 5000);
-                    videoView.seekTo(target);
+                    seekTo(pos + 5000);
                     flashJump(jumpRightTv);
                 }
                 updateProgressUI();
@@ -443,6 +466,9 @@ public class PlayerActivity extends Activity {
         try {
             String encoded = URLEncoder.encode(animeTitle, "UTF-8");
             String url = ApiClient.getBaseUrl(this) + "/video/" + mediaId + "/" + ep + "?title=" + encoded;
+            partHere = ep == early ? 0 : 1;
+            ApiClient.MAIN.removeCallbacks(partTask);
+            ApiClient.MAIN.post(partTask);
             videoView.setVideoURI(Uri.parse(url));
             videoView.setOnPreparedListener(mp -> {
                 mediaPlayer = mp;
@@ -492,6 +518,13 @@ public class PlayerActivity extends Activity {
         }
     }
 
+    /** While the episode is still being downloaded, only the part that is on the server can be reached. */
+    private void seekTo(int ms) {
+        int end = videoView.getDuration();
+        if (partHere < 1) end = Math.max(videoView.getCurrentPosition(), (int) (end * partHere) - 30000);
+        videoView.seekTo(Math.max(0, Math.min(ms, end)));
+    }
+
     private void updateProgressUI() {
         if (seeking) return;
         int dur = videoView.getDuration();
@@ -499,6 +532,7 @@ public class PlayerActivity extends Activity {
         if (dur > 0) {
             seekBar.setMax(dur);
             seekBar.setProgress(pos);
+            seekBar.setSecondaryProgress(partHere < 1 ? (int) (dur * partHere) : 0);
             timeTv.setText(fmtTime(pos) + " / " + fmtTime(dur));
         }
     }
@@ -531,7 +565,7 @@ public class PlayerActivity extends Activity {
         if (showSkip) {
             final int target = active.endMs;
             Button sb = makePill("Skip " + active.type + " →");
-            sb.setOnClickListener(v -> videoView.seekTo(target));
+            sb.setOnClickListener(v -> seekTo(target));
             actionWrap.addView(sb);
         }
         if (showNext) {
@@ -580,6 +614,7 @@ public class PlayerActivity extends Activity {
         super.onResume();
         ApiClient.applyFullscreen(this);
         ApiClient.MAIN.post(tickTask);
+        ApiClient.MAIN.post(partTask);
     }
 
     @Override
@@ -592,6 +627,7 @@ public class PlayerActivity extends Activity {
     protected void onPause() {
         super.onPause();
         ApiClient.MAIN.removeCallbacks(tickTask);
+        ApiClient.MAIN.removeCallbacks(partTask);
         ApiClient.MAIN.removeCallbacks(countdownTask);
         ApiClient.MAIN.removeCallbacks(hideControlsTask);
     }

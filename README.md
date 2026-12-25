@@ -9,6 +9,7 @@ views, with no libraries and no Gradle. It runs on Android 7.0 (API 24) and late
 - Searches for anime, and adds it to or removes it from My List.
 - Asks the server to download episodes, and shows the state of each one.
 - Plays downloaded episodes, with speed control, previous and next episode, and skip times.
+- Plays an episode while it is still downloading. You can jump as far as the downloaded part goes, the lighter line on the seek bar.
 - Is a remote control for the web page: tap the cast icon and scan the QR code the page shows, or type its six digits. A
   downloaded episode then plays on the web page. The phone's volume buttons change the page's volume.
 - Changes server settings, such as the speed limit and automatic downloads.
